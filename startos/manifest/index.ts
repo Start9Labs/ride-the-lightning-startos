@@ -14,7 +14,7 @@ export const manifest = setupManifest({
   images: {
     rtl: {
       source: {
-        dockerTag: 'shahanafarooqui/rtl:v0.15.17',
+        dockerTag: 'shahanafarooqui/rtl:v0.15.18',
       },
       emulateMissing: false,
     },
