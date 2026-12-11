@@ -4,9 +4,11 @@ import { rtlConfig } from './fileModels/RTL-Config.json'
 import {
   clnMountpoint,
   clnRestHostId,
+  clnRunePath,
   eclairMountpoint,
   hasInternal,
   lndMountpoint,
+  parseRuneFile,
   uiPort,
 } from './utils'
 import { manifest as lndManifest } from 'lnd-startos/startos/manifest'
@@ -151,6 +153,18 @@ export const main = sdk.setupMain(async ({ effects }) => {
         'Eclair has no API password set. Run its Set API Password action first.',
       )
     }
+
+    // RTL reads a credential once and caches it, so restart it when the node replaces one.
+    if (hasLnd)
+      await FileHelper.string(
+        `${await rtlSub.rootfs}${lndMountpoint}/admin.macaroon`,
+      )
+        .read()
+        .const(effects)
+    if (hasCln)
+      await FileHelper.string(`${await rtlSub.rootfs}${clnRunePath}`)
+        .read(parseRuneFile)
+        .const(effects)
 
     const updatedNodes = nodes.map((n) =>
       lndUrl && n.authentication.macaroonPath?.startsWith(lndMountpoint)

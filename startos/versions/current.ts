@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '0.15.18:1',
+  version: '0.15.18:2',
   releaseNotes: {
     en_US:
-      'Ride The Lightning stops without waiting for a running health check to finish.',
+      'RTL picks up a new credential from the LND or Core Lightning on this server without you restarting it.',
     es_ES:
-      'Ride The Lightning se detiene sin esperar a que termine una comprobación de estado en curso.',
+      'RTL empieza a usar una nueva credencial del LND o Core Lightning de este servidor sin que tenga que reiniciarlo.',
     de_DE:
-      'Ride The Lightning wird beendet, ohne auf den Abschluss einer laufenden Statusprüfung zu warten.',
+      'RTL übernimmt eine neue Zugangsberechtigung des LND oder Core Lightning auf diesem Server, ohne dass Sie es neu starten müssen.',
     pl_PL:
-      'Ride The Lightning zatrzymuje się bez czekania na zakończenie trwającego sprawdzania stanu.',
+      'RTL zaczyna korzystać z nowego poświadczenia LND lub Core Lightning z tego serwera bez konieczności ponownego uruchamiania.',
     fr_FR:
-      'Ride The Lightning s’arrête sans attendre la fin d’une vérification d’état en cours.',
+      'RTL prend en compte un nouvel identifiant du LND ou du Core Lightning de ce serveur sans que vous ayez à le redémarrer.',
   },
   migrations: {
     up: async () => {},
