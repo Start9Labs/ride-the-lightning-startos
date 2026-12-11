@@ -26,7 +26,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   console.info('Starting Ride The Lightning...')
 
   let mounts = sdk.Mounts.of().mountVolume({
-    volumeId: 'main',
+    volume: sdk.volumes.main,
     subpath: null,
     mountpoint: '/root',
     readonly: false,
