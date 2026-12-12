@@ -5,6 +5,7 @@ import { RtlConfig } from '../fileModels/RTL-Config.json'
 import {
   clnMountpoint,
   clnRestHostId,
+  clnRunePath,
   hasInternal,
   lndMountpoint,
   parseRuneFile,
@@ -265,7 +266,7 @@ export const setNodes = sdk.Action.withInput(
           lnNode: 'Internal CLN',
           settings: savedSettings('Internal CLN'),
           authentication: {
-            runePath: `${clnMountpoint}/.commando-env`,
+            runePath: clnRunePath,
           },
           channelBackupPath,
           lnServerUrl: clnAddr ? `http://${clnAddr}` : undefined,
@@ -291,7 +292,7 @@ export const setNodes = sdk.Action.withInput(
           lnImplementation: 'ECL',
           lnNode: 'Internal Eclair',
           settings: savedSettings('Internal Eclair'),
-          // main fills lnApiPassword from Eclair's own config on every start.
+          // main fills lnApiPassword from the password file Eclair exports on every start.
           authentication: {},
           channelBackupPath,
           lnServerUrl: eclairAddr ? `http://${eclairAddr}` : undefined,

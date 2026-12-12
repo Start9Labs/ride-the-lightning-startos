@@ -3,6 +3,7 @@ import { RtlConfig } from './fileModels/RTL-Config.json'
 export const uiPort = 80
 export const lndMountpoint = '/mnt/lnd'
 export const clnMountpoint = '/mnt/cln'
+export const clnRunePath = `${clnMountpoint}/.commando-env`
 export const eclairMountpoint = '/mnt/eclair'
 
 // clnrest host id, referenced by literal: cln exports only its peer/watchtower

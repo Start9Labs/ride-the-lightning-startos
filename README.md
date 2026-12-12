@@ -55,7 +55,7 @@ One volume, plus a read-only view of each internal node's credential.
 | ------ | ----------- | ----------------------------------------------------------------------- |
 | `main` | `/root`     | `RTL-Config.json`, RTL's own database, and the channel backups it takes |
 
-For each internal node, only the read-only `public` volume tier holding its credential is mounted: LND's `admin/` (`admin.macaroon`, `tls.cert`) at `/mnt/lnd`, Core Lightning's `admin/` (`.commando-env`) at `/mnt/cln`, and Eclair's `api/` (`password`) at `/mnt/eclair`. **No node credential is stored by this package**; the macaroon and rune are read in place by RTL, and Eclair's password is copied into `RTL-Config.json` on every start rather than kept anywhere else.
+For each internal node, only the read-only `public` volume tier holding its credential is mounted: LND's `admin/` (`admin.macaroon`, `tls.cert`) at `/mnt/lnd`, Core Lightning's `admin/` (`.commando-env`) at `/mnt/cln`, and Eclair's `api/` (`password`) at `/mnt/eclair`. **Of the internal nodes' credentials, only Eclair's password is stored**: it is copied into `RTL-Config.json` on every start, while RTL reads the macaroon and rune in place.
 
 Channel backups RTL takes land under this volume, one directory per node.
 
@@ -71,7 +71,7 @@ One model, and it is RTL's own configuration file.
 
 **Derived** — each internal node's `lnServerUrl`, rewritten by `main` on every start from the dependency's live bridge address, and an internal Eclair node's `lnApiPassword`, re-read on every start from Eclair's mounted `password` file so a rotation there reaches RTL without the user retyping it. **An internal LND or CLN node is identified by its credential mountpoint, not by its URL** — `macaroonPath` `/mnt/lnd`, `runePath` `/mnt/cln/.commando-env` — because the URL is the thing being rewritten and the mountpoints are stable. An external Eclair node cannot be configured here, so its implementation identifies it.
 
-The address is a reactive read, so it changes only when the dependency is installed, uninstalled, or its assigned port moves — a routine node update restarts nothing here. **If an internal node's dependency is not reachable, the service refuses to start** with a message naming it, rather than running against an address that does not resolve.
+The address is a reactive read, so it changes only when the dependency is installed, uninstalled, or its assigned port moves — a routine node update restarts nothing here. RTL keeps the credential it first read, so an internal node's credential is a reactive read too: when LND replaces its macaroon (its Revoke Macaroons action) or Core Lightning replaces its rune (its Revoke All Runes action), RTL restarts. **If an internal node's dependency is not reachable, the service refuses to start** with a message naming it, rather than running against an address that does not resolve.
 
 **Set by RTL itself** — the hashed password and the 2FA secret. The package writes the plaintext password field; RTL hashes it on first read and clears it.
 
@@ -91,7 +91,7 @@ Three, all optional, and each active only while an internal node of that kind is
 
 Configuring only external nodes leaves all three inactive.
 
-**The three are reached differently over the bridge.** LND terminates its own TLS, so its URL is `https://`; Core Lightning's REST interface and Eclair's API both serve plaintext, so theirs are `http://`. Eclair also authenticates with a password rather than a credential file, which is why its volume is mounted: the package reads that password out of Eclair's config.
+**The three are reached differently over the bridge.** LND terminates its own TLS, so its URL is `https://`; Core Lightning's REST interface and Eclair's API both serve plaintext, so theirs are `http://`. Eclair also authenticates with a password rather than a credential file: the package copies that password into RTL's config from the `password` file Eclair exports.
 
 ## Network Access and Interfaces
 
@@ -111,7 +111,7 @@ The package sets `TRUSTED_PROXIES` to the StartOS reverse proxy's fixed bridge a
 
 Install seeds an empty config and raises two `critical` tasks. **The service cannot start until the first one is done** — with no nodes configured, `main` throws rather than starting a useless daemon.
 
-1. **Set Nodes** — pick the internal LND, Core Lightning or Eclair on this server, and add any external nodes. Internal nodes need no credential from you: the package mounts the node's data directory read-only and takes the macaroon, rune or API password from inside it.
+1. **Set Nodes** — pick the internal LND, Core Lightning or Eclair on this server, and add any external nodes. Internal nodes need no credential from you: the package takes the macaroon, rune or API password from a read-only mount of the node's credential.
 2. **Create Password** — the RTL web UI's password. Shown once.
 
 Both tasks are checked on every start, not only at install, so clearing either brings its task back.
@@ -168,7 +168,7 @@ A service that will not start with a clear message about a node being unreachabl
 
 The `main` volume is copied wholesale — `sdk.Backups.ofVolumes('main')`. No dump step and nothing excluded.
 
-- **Included:** `RTL-Config.json` with the node list, the hashed password, and any external node's macaroon or rune; RTL's own database; and every channel backup it has taken.
+- **Included:** `RTL-Config.json` with the node list, the login password (in plaintext from Create Password or Reset Password until RTL next starts and hashes it), the 2FA secret and an internal Eclair node's API password; each external node's macaroon or rune, under `remote-macaroons/`; RTL's own database; and every channel backup it has taken.
 - **Not included:** anything belonging to LND, Core Lightning or Eclair. Channel state and funds are those packages' backups — the channel-backup files here are RTL's copies, not a substitute.
 - **Restore:** complete, and no task is raised. Internal nodes' URLs are re-resolved on the first start, so a node now on a different port is repaired automatically. External nodes keep the URLs you gave them.
 
@@ -179,7 +179,7 @@ The `main` volume is copied wholesale — `sdk.Backups.ofVolumes('main')`. No du
 3. **`defaultNodeIndex` must point at a real node** or RTL crashes at startup; the package owns it for that reason.
 4. **Single sign-on is held off.** The RTL password is the only authentication.
 5. **Removing a node leaves its channel backups on the volume.**
-6. **Internal node credentials are never copied** — the node's directory is mounted read-only and read in place.
+6. **Internal LND and Core Lightning credentials are never copied** — RTL reads them in place from a read-only mount.
 7. **The package supports x86_64 and aarch64.**
 
 ---
@@ -211,7 +211,12 @@ actions:
 tasks:
   - { action: set-nodes, severity: critical } # re-raises whenever no node exists
   - { action: reset-password, severity: critical } # re-raises whenever no password exists
-  - { package: c-lightning, action: plugins, severity: critical, set: { clnrest: true } } # internal CLN only
+  - {
+      package: c-lightning,
+      action: plugins,
+      severity: critical,
+      set: { clnrest: true },
+    } # internal CLN only
 health_checks:
   - primary # displayed "Web Interface"
 ```
