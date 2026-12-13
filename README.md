@@ -71,7 +71,7 @@ One model, and it is RTL's own configuration file.
 
 **Derived** — each internal node's `lnServerUrl`, rewritten by `main` on every start from the dependency's live bridge address, and an internal Eclair node's `lnApiPassword`, re-read on every start from Eclair's mounted `password` file so a rotation there reaches RTL without the user retyping it. **An internal LND or CLN node is identified by its credential mountpoint, not by its URL** — `macaroonPath` `/mnt/lnd`, `runePath` `/mnt/cln/.commando-env` — because the URL is the thing being rewritten and the mountpoints are stable. An external Eclair node cannot be configured here, so its implementation identifies it.
 
-The address is a reactive read, so it changes only when the dependency is installed, uninstalled, or its assigned port moves — a routine node update restarts nothing here. RTL keeps the credential it first read, so an internal node's credential is a reactive read too: when LND replaces its macaroon (its Revoke Macaroons action) or Core Lightning replaces its rune (its Revoke All Runes action), RTL restarts. **If an internal node's dependency is not reachable, the service refuses to start** with a message naming it, rather than running against an address that does not resolve.
+RTL restarts when a configured internal node's bridge address or credential changes. This includes LND's Revoke Macaroons and Core Lightning's Revoke All Runes actions. Re-exporting the same credential does not restart RTL. **If an internal node's dependency is not reachable, the service refuses to start** with a message naming it, rather than running against an address that does not resolve.
 
 **Set by RTL itself** — the hashed password and the 2FA secret. The package writes the plaintext password field; RTL hashes it on first read and clears it.
 
@@ -169,7 +169,7 @@ A service that will not start with a clear message about a node being unreachabl
 The `main` volume is copied wholesale — `sdk.Backups.ofVolumes('main')`. No dump step and nothing excluded.
 
 - **Included:** `RTL-Config.json` with the node list, the login password (in plaintext from Create Password or Reset Password until RTL next starts and hashes it), the 2FA secret and an internal Eclair node's API password; each external node's macaroon or rune, under `remote-macaroons/`; RTL's own database; and every channel backup it has taken.
-- **Not included:** anything belonging to LND, Core Lightning or Eclair. Channel state and funds are those packages' backups — the channel-backup files here are RTL's copies, not a substitute.
+- **Not included:** LND, Core Lightning and Eclair's own volumes. Back up those services separately for their channel state and funds; RTL's channel-backup files are not a substitute.
 - **Restore:** complete, and no task is raised. Internal nodes' URLs are re-resolved on the first start, so a node now on a different port is repaired automatically. External nodes keep the URLs you gave them.
 
 ## Limitations and Differences

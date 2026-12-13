@@ -7,6 +7,7 @@ import {
   clnRestHostId,
   clnRunePath,
   hasInternal,
+  lndMacaroonFile,
   lndMountpoint,
   parseRuneFile,
   runeFileContents,
@@ -179,7 +180,7 @@ export const setNodes = sdk.Action.withInput(
                     value: {
                       macaroon: (
                         await readFile(
-                          `${toDisk(n.authentication.macaroonPath ?? '')}/admin.macaroon`,
+                          `${toDisk(n.authentication.macaroonPath ?? '')}/${lndMacaroonFile}`,
                         )
                       ).toString('base64url'),
                     },
@@ -314,7 +315,7 @@ export const setNodes = sdk.Action.withInput(
         const [credentialFile, contents] =
           implementation.selection === 'LND'
             ? [
-                'admin.macaroon',
+                lndMacaroonFile,
                 Buffer.from(implementation.value.macaroon, 'base64url'),
               ]
             : ['rune', runeFileContents(implementation.value.rune)]

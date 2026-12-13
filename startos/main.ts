@@ -10,6 +10,7 @@ import {
   lndMountpoint,
   parseRuneFile,
   uiPort,
+  watchLndMacaroon,
 } from './utils'
 import { manifest as lndManifest } from 'lnd-startos/startos/manifest'
 import { manifest as clnManifest } from 'cln-startos/startos/manifest'
@@ -74,14 +75,6 @@ export const main = sdk.setupMain(async ({ effects }) => {
     })
   }
 
-  // Internal nodes reach LND/CLN over the LXC bridge (`.startos` DNS is retired
-  // in StartOS 0.4.x). Resolve the live bridge addresses via `.const()` and
-  // rewrite the internal nodes' server URLs before starting the daemon: the
-  // bridge address only changes on dependency install/uninstall/port-change, so
-  // RTL restarts to heal exactly then and never on dependency updates. LND
-  // terminates its own TLS over the bridge (https); clnrest serves plaintext
-  // (http). Internal nodes are identified by their credential mountpoints, which
-  // are stable.
   const rtlSub = sdk.SubContainer.of(
     effects,
     { imageId: 'rtl' },
@@ -138,15 +131,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
       )
     }
 
-    // Re-read on every start so a rotation in Eclair reaches RTL without the user retyping it.
+    const rootfs = await rtlSub.rootfs
     const eclairPassword = hasEclair
-      ? (
-          await FileHelper.string(
-            `${await rtlSub.rootfs}${eclairMountpoint}/password`,
-          )
-            .read()
-            .const(effects)
-        )?.trim()
+      ? await FileHelper.string(`${rootfs}${eclairMountpoint}/password`)
+          .read((password) => password.trim())
+          .const(effects)
       : null
     if (hasEclair && !eclairPassword) {
       throw new Error(
@@ -154,15 +143,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
       )
     }
 
-    // RTL reads a credential once and caches it, so restart it when the node replaces one.
-    if (hasLnd)
-      await FileHelper.string(
-        `${await rtlSub.rootfs}${lndMountpoint}/admin.macaroon`,
-      )
-        .read()
-        .const(effects)
+    // RTL can keep using cached credentials after replacement.
+    if (hasLnd) await watchLndMacaroon(effects, rootfs)
     if (hasCln)
-      await FileHelper.string(`${await rtlSub.rootfs}${clnRunePath}`)
+      await FileHelper.string(`${rootfs}${clnRunePath}`)
         .read(parseRuneFile)
         .const(effects)
 
